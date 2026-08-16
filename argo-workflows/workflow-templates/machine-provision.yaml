@@ -4,6 +4,10 @@ metadata:
   name: machine-provision
   namespace: argo
 spec:
+  serviceAccountName: argo-workflow
+  imagePullSecrets:
+    - name: regcred
+
   entrypoint: provision
 
   arguments:
@@ -17,17 +21,14 @@ spec:
   templates:
     - name: provision
       container:
-        image: alpine:3.22
+        image: harbor.platform.ipsumlabs.app/kluster/kubectl:v1.36.2
         command:
-          - sh
-          - -c
+          - /usr/local/bin/kubectl
         args:
-          - |
-            echo "=== Machine ==="
-            echo "name: {{workflow.parameters.machine-name}}"
-            echo "namespace: {{workflow.parameters.machine-namespace}}"
-
-            echo "=== BootstrapRef ==="
-            echo "apiVersion: {{workflow.parameters.bootstrap-api-version}}"
-            echo "kind: {{workflow.parameters.bootstrap-kind}}"
-            echo "name: {{workflow.parameters.bootstrap-name}}"
+          - get
+          - "{{workflow.parameters.bootstrap-kind}}"
+          - "{{workflow.parameters.bootstrap-name}}"
+          - -n
+          - "{{workflow.parameters.machine-namespace}}"
+          - -o
+          - json
