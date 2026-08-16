@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: machine-provision
+  namespace: argo
+spec:
+  entrypoint: provision
+
+  arguments:
+    parameters:
+      - name: machine-name
+      - name: machine-namespace
+      - name: bootstrap-api-version
+      - name: bootstrap-kind
+      - name: bootstrap-name
+
+  templates:
+    - name: provision
+      container:
+        image: alpine:3.22
+        command:
+          - sh
+          - -c
+        args:
+          - |
+            echo "=== Machine ==="
+            echo "name: {{workflow.parameters.machine-name}}"
+            echo "namespace: {{workflow.parameters.machine-namespace}}"
+
+            echo "=== BootstrapRef ==="
+            echo "apiVersion: {{workflow.parameters.bootstrap-api-version}}"
+            echo "kind: {{workflow.parameters.bootstrap-kind}}"
+            echo "name: {{workflow.parameters.bootstrap-name}}"

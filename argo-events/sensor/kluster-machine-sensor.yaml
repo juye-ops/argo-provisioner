@@ -1,0 +1,61 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: kluster-machine-sensor
+  namespace: argo-events
+spec:
+  template:
+    serviceAccountName: argo-events-workflow-trigger
+  dependencies:
+    - name: kluster-machine-provision-dependency
+      eventSourceName: kluster-machine-eventsource
+      eventName: kluster-machine-provision
+  triggers:
+    - template:
+        name: machine-provision
+        argoWorkflow:
+          operation: submit
+          source:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                generateName: machine-provision-
+                namespace: argo
+              spec:
+                workflowTemplateRef:
+                  name: machine-provision
+                arguments:
+                  parameters:
+                    - name: machine-name
+                    - name: machine-namespace
+                    - name: bootstrap-api-version
+                    - name: bootstrap-kind
+                    - name: bootstrap-name
+
+
+          parameters:
+            - src:
+                dependencyName: kluster-machine-provision-dependency 
+                dataKey: body.metadata.name
+              dest: spec.arguments.parameters.0.value
+
+            - src:
+                dependencyName: kluster-machine-provision-dependency 
+                dataKey: body.metadata.namespace
+              dest: spec.arguments.parameters.1.value
+
+            - src:
+                dependencyName: kluster-machine-provision-dependency
+                dataKey: body.spec.bootstrapRef.apiVersion
+              dest: spec.arguments.parameters.2.value
+
+            - src:
+                dependencyName: kluster-machine-provision-dependency
+                dataKey: body.spec.bootstrapRef.kind
+              dest: spec.arguments.parameters.3.value
+
+            - src:
+                dependencyName: kluster-machine-provision-dependency
+                dataKey: body.spec.bootstrapRef.name
+              dest: spec.arguments.parameters.4.value

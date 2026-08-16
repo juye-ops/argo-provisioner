@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: kluster-machine-eventsource
+  namespace: argo-events
+spec:
+  template:
+    serviceAccountName: argo-events-machine-watch
+  resource:
+    kluster-machine-provision:
+      group: infrastructure.kluster.io
+      version: v1
+      resource: machines
+      eventTypes:
+        - ADD
+        - UPDATE
