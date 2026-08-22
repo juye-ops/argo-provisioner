@@ -1,27 +1,30 @@
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
-  name: argo-workflow-kluster-view
+  name: argo-workflow-kluster
+  namespace: kluster
 rules:
   - apiGroups:
       - infrastructure.kluster.io
     resources:
       - instances
       - machinetemplates
+      - provisionconfigs
     verbs:
       - get
       - list
       - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
-  name: argo-workflow-kluster-viewer
+  name: argo-workflow-kluster
+  namespace: kluster
 subjects:
   - kind: ServiceAccount
     name: argo-workflow
-    namespace: argo
+    namespace: kluster
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: argo-workflow-kluster-view
+  kind: Role
+  name: argo-workflow-kluster

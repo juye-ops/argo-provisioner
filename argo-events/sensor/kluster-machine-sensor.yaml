@@ -21,7 +21,7 @@ spec:
               kind: Workflow
               metadata:
                 generateName: machine-provision-
-                namespace: argo
+                namespace: kluster
               spec:
                 workflowTemplateRef:
                   name: machine-provision

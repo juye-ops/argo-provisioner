@@ -2,9 +2,11 @@ apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
   name: machine-provision
-  namespace: argo
+  namespace: kluster
+
 spec:
   serviceAccountName: argo-workflow
+
   imagePullSecrets:
     - name: regcred
 
@@ -20,15 +22,100 @@ spec:
 
   templates:
     - name: provision
+      steps:
+        - - name: get-config
+            template: get-config
+
+        - - name: tofu
+            template: tofu
+            arguments:
+              parameters:
+                - name: variables-tf
+                  value: "{{steps.get-config.outputs.parameters.variables-tf}}"
+
+    - name: get-config
       container:
         image: harbor.platform.ipsumlabs.app/kluster/kubectl:v1.36.2
+
         command:
-          - /usr/local/bin/kubectl
+          - /bin/sh
+          - -c
+
         args:
-          - get
-          - "{{workflow.parameters.bootstrap-kind}}"
-          - "{{workflow.parameters.bootstrap-name}}"
-          - -n
-          - "{{workflow.parameters.machine-namespace}}"
-          - -o
-          - json
+          - |
+            set -eu
+
+            NAMESPACE="{{workflow.parameters.machine-namespace}}"
+            MACHINE_NAME="{{workflow.parameters.machine-name}}"
+            VARIABLES_FILE="/tmp/terraform.tfvars"
+
+            cat > "$VARIABLES_FILE" <<EOF
+            kluster_machine_name = "$MACHINE_NAME"
+            EOF
+
+            kubectl get \
+              "{{workflow.parameters.bootstrap-kind}}" \
+              "{{workflow.parameters.bootstrap-name}}" \
+              -n "$NAMESPACE" \
+              -o go-template='{{range $name, $value := .spec.variables}}{{printf "%s = \"%s\"\n" $name $value}}{{end}}' \
+              >> "$VARIABLES_FILE"
+
+            for CONFIG in $(kubectl get \
+              "{{workflow.parameters.bootstrap-kind}}" \
+              "{{workflow.parameters.bootstrap-name}}" \
+              -n "$NAMESPACE" \
+              -o jsonpath='{.spec.provisionConfigRefs[*].name}'); do
+
+              kubectl get provisionconfig "$CONFIG" \
+                -n "$NAMESPACE" \
+                -o go-template='{{range $name, $value := .spec.variables}}{{printf "%s = \"%s\"\n" $name $value}}{{end}}' \
+                >> "$VARIABLES_FILE"
+
+            done
+
+      outputs:
+        parameters:
+          - name: variables-tf
+            valueFrom:
+              path: /tmp/terraform.tfvars
+
+    - name: tofu
+      inputs:
+        parameters:
+        - name: variables-tf
+
+        artifacts:
+        - name: tf-template
+          path: /workspace
+          git:
+            repo: https://github.com/kluster-sigs/kluster-provisioner-tf-example.git
+            revision: main
+
+      container:
+        image: harbor.platform.ipsumlabs.app/kluster/opentofu:v1.12.5
+        workingDir: /workspace/proxmox/tf
+
+        env:
+          - name: TF_VAR_kluster_machine_name
+            value: "{{workflow.parameters.machine-name}}"
+        envFrom:
+          - secretRef:
+              name: proxmox-credentials
+
+        command:
+          - /bin/sh
+          - -c
+
+        args:
+          - |
+            set -eu
+
+            cat > terraform.tfvars <<'EOF'
+            {{inputs.parameters.variables-tf}}
+            EOF
+
+
+            tofu init -input=false
+            # tofu plan -input=false
+            tofu apply -input=false -auto-approve
+
